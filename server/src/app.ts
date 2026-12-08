@@ -1319,7 +1319,7 @@ export async function createApp(
         // current MagicDNS hostname through the broker's HTTPS listener.
         host: opts.bindHost,
         middlewareMode: true,
-        hmr: {
+        ws: {
           server: hmrServer,
           ...(hmrHost ? { host: hmrHost } : {}),
           ...(hmrProtocol ? { protocol: hmrProtocol } : {}),

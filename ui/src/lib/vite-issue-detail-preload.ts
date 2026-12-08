@@ -1,5 +1,5 @@
 import type { Plugin } from "vite";
-import { EARLY_CHAT_BOOTSTRAP_GLOBAL, TASK_COLLECTION_PAINTED_EVENT } from "./issue-detail-preload-events";
+import { EARLY_CHAT_BOOTSTRAP_GLOBAL, TASK_COLLECTION_PAINTED_EVENT } from "./issue-detail-preload-events.ts";
 
 export function preloadIssueDetail(): Plugin {
   return {
