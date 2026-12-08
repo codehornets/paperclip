@@ -42,6 +42,24 @@ describe("Paperclip HTTP server runner transport", () => {
     vi.unstubAllEnvs();
   });
 
+  it("reserves close-listener capacity for server lifecycle cleanup", async () => {
+    const warnings: Error[] = [];
+    const onWarning = (warning: Error) => {
+      if (warning.name === "MaxListenersExceededWarning") warnings.push(warning);
+    };
+    process.on("warning", onWarning);
+    try {
+      const server = createPaperclipHttpServer((_req, res) => res.end("ok"), {
+        apiUrl: "http://127.0.0.1:3210",
+      });
+      for (let index = 0; index < 23; index += 1) server.on("close", () => {});
+      await new Promise<void>(resolve => setImmediate(resolve));
+      expect(warnings).toEqual([]);
+    } finally {
+      process.off("warning", onWarning);
+    }
+  });
+
   it("registers native runner authority without a separate startup call", async () => {
     const server = createPaperclipHttpServer((_req, res) => res.end("ok"), {
       apiUrl: "http://127.0.0.1:3210",
