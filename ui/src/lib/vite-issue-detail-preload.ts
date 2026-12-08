@@ -6,11 +6,11 @@ import {
   EARLY_MINE_BOOTSTRAP_GLOBAL,
   EARLY_SESSION_BOOTSTRAP_GLOBAL,
   TASK_COLLECTION_PAINTED_EVENT,
-} from "./issue-detail-preload-events";
+} from "./issue-detail-preload-events.ts";
 import {
   MINE_ROUTE_EVALUATION_CONSTANTS,
   evaluateMineRouteDecision,
-} from "./task-views";
+} from "./task-views.ts";
 
 const LAZY_EDITOR_CHUNK_FILE_RE =
   /(?:^|\/)(?:MarkdownEditor|CodeMirror|Lexical)(?:[-.]|$)|(?:codemirror|lexical|mdxeditor)/i;
