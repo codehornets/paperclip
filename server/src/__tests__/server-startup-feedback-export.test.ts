@@ -278,6 +278,7 @@ const {
   };
   const feedbackServiceFactoryMock = vi.fn(() => feedbackExportServiceMock);
   function createFakeServer() {
+    let maxListeners = 10;
     const lifecycleListeners = new Map<string, Map<() => void, boolean>>();
     const addListener = (event: string, listener: () => void, once: boolean) => {
       const listeners = lifecycleListeners.get(event) ?? new Map<() => void, boolean>();
@@ -293,11 +294,13 @@ const {
     const fakeServer = {
       listening: false,
       address: vi.fn(() => boundAddress),
+      getMaxListeners: vi.fn(() => maxListeners),
+      setMaxListeners: vi.fn((limit: number) => { maxListeners = limit; return fakeServer; }),
       on: vi.fn((event: string, listener: () => void) => { addListener(event, listener, false); return fakeServer; }),
       once: vi.fn((event: string, listener: () => void) => { addListener(event, listener, true); return fakeServer; }),
       off: vi.fn((event: string, listener: () => void) => { lifecycleListeners.get(event)?.delete(listener); return fakeServer; }),
       resetBoundState() { fakeServer.listening = false; boundAddress = null; },
-      resetFixture() { fakeServer.resetBoundState(); lifecycleListeners.clear(); },
+      resetFixture() { fakeServer.resetBoundState(); lifecycleListeners.clear(); maxListeners = 10; },
       listen: vi.fn((port: number, host: string, callback?: () => void) => {
         boundAddress = { address: host === "::" || host === "::1" ? host : "127.0.0.1", family: host.includes(":") ? "IPv6" : "IPv4", port };
         fakeServer.listening = true;
