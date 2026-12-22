@@ -3261,3 +3261,4 @@ export * from "./types/coordination.js";
 export * from "./validators/coordination.js";
 export * from "./coordination-cel.js";
 export * from "./microsoft-foundry.js";
+export * from "./company-operating-directory.js";
