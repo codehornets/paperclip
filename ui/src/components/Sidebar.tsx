@@ -25,6 +25,7 @@ import {
   Users,
   Compass,
   Database,
+  Building2,
 } from "lucide-react";
 import { lazy, Suspense, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -288,6 +289,7 @@ function ClassicSidebar({ children }: { children?: ReactNode }) {
             collapsible={{ open: organizationOpen, onOpenChange: setOrganizationOpen }}
           >
             <SidebarNavItem to="/agents" label="Agents" icon={Users} />
+            <SidebarNavItem to="/company/directory" label="Company" icon={Building2} />
             <SidebarNavItem to="/skills" label="Skills" icon={Boxes} />
             <SidebarNavItem to="/apps" label="Plugins" icon={Unplug} />
             <SidebarNavItem to="/activity" label="Audit" icon={History} />
@@ -307,6 +309,7 @@ function ClassicSidebar({ children }: { children?: ReactNode }) {
               collapsible={{ open: organizationOpen, onOpenChange: setOrganizationOpen }}
             >
               <SidebarNavItem to="/org" label="Org" icon={Network} />
+              <SidebarNavItem to="/company/directory" label="Operating model" icon={Building2} />
               <SidebarNavItem to="/apps" label="Plugins" icon={Unplug} />
               <SidebarNavItem to="/timeline" label="Timeline" icon={GanttChartSquare} />
               <SidebarNavItem to="/costs" label="Costs" icon={DollarSign} />

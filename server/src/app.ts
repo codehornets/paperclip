@@ -119,6 +119,7 @@ import {
 } from "./services/cloud-trial-inference.js";
 import { createPeerIpcRouter } from "./services/peer-ipc.js";
 import { companyRoutes } from "./routes/companies.js";
+import { companyOperatingDirectoryRoutes } from "./routes/company-operating-directory.js";
 import { companySkillRoutes } from "./routes/company-skills.js";
 import { companySkillPolicyRoutes } from "./routes/company-skill-policy.js";
 import { inboxAgentPolicyRoutes } from "./routes/inbox-agent-policy.js";
@@ -857,6 +858,7 @@ export async function createApp(
     heartbeat: headlessHeartbeat,
   }));
   api.use("/companies", companyRoutes(db, opts.storageService, { companyDeletionDisabled: opts.companyDeletionDisabled }));
+  api.use(companyOperatingDirectoryRoutes());
   api.use(llmRoutes(db));
   api.use(folderRoutes(db));
   api.use(companySkillRoutes(db, { pluginWorkerManager: workerManager }));
