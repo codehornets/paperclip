@@ -64,6 +64,7 @@ const state = vi.hoisted(() => ({
   navigate: vi.fn(),
   listAgents: vi.fn(),
   getOrg: vi.fn(),
+  getDirectory: vi.fn(),
   getExperimental: vi.fn(),
   listArtifacts: vi.fn(),
   getGoal: vi.fn(),
@@ -89,6 +90,10 @@ vi.mock("@/lib/router", async () => {
     useParams: () => ({ goalId: state.goalId }),
   };
 });
+
+vi.mock("@/api/company-operating-directory", () => ({
+  companyOperatingDirectoryApi: { get: state.getDirectory },
+}));
 
 vi.mock("../api/agents", () => ({
   agentsApi: {
@@ -374,6 +379,7 @@ describe("Core pages content readiness gates", () => {
     state.chatSession = makeQueryStub<{ user?: { id: string } }>();
     state.navigate.mockReset();
     state.listAgents.mockReset().mockReturnValue(new Promise(() => {}));
+    state.getDirectory.mockReset().mockRejectedValue(new Error("No directory configured"));
     state.getOrg.mockReset().mockReturnValue(new Promise(() => {}));
     state.getExperimental.mockReset().mockReturnValue(new Promise(() => {}));
     state.listArtifacts.mockReset().mockReturnValue(new Promise(() => {}));
@@ -598,6 +604,43 @@ describe("Core pages content readiness gates", () => {
       expect(container.querySelector('[data-query-view="error"]')).not.toBeNull();
       expect(readPageContentGates()).toMatchObject({ contentCount: 1, pendingContentCount: 0 });
     });
+  });
+
+  it("OrgChart.production shows the directory first, even without agents, and keeps the agent view accessible", async () => {
+    const text = { en: "Planning", fr: "Planification" };
+    const seat = { department: "Finance", team: "Control", title: "Controller", responsibility: "Review" };
+    state.getDirectory.mockResolvedValue({
+      plan: [
+        { ...seat, fr: seat, id: "FI-01", manager: "BOARD" },
+        { ...seat, fr: seat, id: "FI-02", manager: "FI-01", title: "Analyst" },
+      ],
+      catalog: {
+        departments: [{ id: "FI", agent: "Chief of Staff", metrics: [], mandate: text }],
+        roles: {}, decisions: [], routines: [], processes: [], policies: [],
+      },
+      guides: [],
+      summary: { capturedAt: new Date().toISOString(), staffed: ["FI-02"], approved: [] },
+    });
+    state.getOrg.mockResolvedValue([]);
+    state.listAgents.mockResolvedValue([]);
+    await renderPage(<ProductionOrgChart />);
+    const click = async (label: string) => {
+      const button = Array.from(container.querySelectorAll("button")).find((b) => b.textContent === label);
+      expect(button).toBeDefined();
+      await act(async () => button!.click());
+    };
+    await vi.waitFor(() => expect(container.textContent).toContain("Controller"));
+    expect(state.getDirectory).toHaveBeenCalledWith("company-1");
+    expect(container.textContent).not.toContain("Analyst");
+    await click("Expand all");
+    expect(container.textContent).toContain("Analyst");
+    await click("Active coverage");
+    expect(container.textContent).not.toContain("Controller");
+    expect(container.textContent).toContain("Analyst");
+    await click("AI agents");
+    expect(container.textContent).toContain("No organizational hierarchy defined");
+    await click("Full company");
+    expect(container.textContent).toContain("Controller");
   });
 
   it("OrgChart.production gates standalone readiness and reuses companyAgentsQuery across a 45s window", async () => {

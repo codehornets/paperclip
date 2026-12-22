@@ -1,3 +1,5 @@
+import { CompanyHierarchy } from "./CompanyHierarchy";
+import { operatingDirectoryQuery } from "../lib/operating-directory-query";
 import { AgentAvatar } from "@/components/AgentAvatar";
 import { useEffect, useRef, useState, useMemo, useCallback } from "react";
 import { Link, useNavigate } from "@/lib/router";
@@ -179,7 +181,10 @@ const defaultDotColor = "var(--hex-a3a3a3)";
 export function OrgChart() {
   const { selectedCompanyId } = useCompany();
   const { setBreadcrumbs } = useBreadcrumbs();
-  const navigate = useNavigate();
+  const [view, setView] = useState<"Full company" | "Active coverage" | "AI agents">("Full company");
+  const directoryQuery = useQuery(operatingDirectoryQuery(selectedCompanyId));
+  const directory = directoryQuery.isError ? undefined : directoryQuery.data;
+  const showDirectory = !!directory && view !== "AI agents";
   // Import is floored server-side on cloud-managed instances (403 cloud_managed), so the
   // button is hidden rather than dead-ending. Export stays available. Both
   // buttons also respect the operator-hidden settings registry.
@@ -199,7 +204,7 @@ export function OrgChart() {
   const orgTreeView = useQueryView(orgTreeQuery);
   usePageContentReady(
     !selectedCompanyId ||
-      isQueryViewSettled(orgTreeView.kind),
+      showDirectory || (!directoryQuery.isLoading && isQueryViewSettled(orgTreeView.kind)),
     null,
     { enabled: Boolean(selectedCompanyId) },
   );
@@ -209,18 +214,91 @@ export function OrgChart() {
     enabled: !!selectedCompanyId,
   });
 
+  useEffect(() => {
+    setBreadcrumbs([{ label: "Org Chart" }]);
+  }, [setBreadcrumbs]);
+
+  if (!selectedCompanyId) {
+    return <EmptyState icon={Network} message="Select a company to view the org chart." />;
+  }
+
+  if (directoryQuery.isLoading) return <PageSkeleton variant="org-chart" />;
+
+  function agentContent() {
+    // Keep a loaded chart on screen through a failed refetch; only a real
+    // failure, or an outage before the first load, replaces the page.
+    if (isLoading || orgTreeView.kind === "reconnecting") {
+      return <PageSkeleton variant="org-chart" />;
+    }
+
+    if (orgTreeView.kind === "error") {
+      return (
+        <QueryErrorState
+          size="page"
+          error={orgTreeView.error}
+          action="load the org chart"
+          onRetry={orgTreeView.retry}
+          retrying={orgTreeView.isFetching}
+        />
+      );
+    }
+
+    if (orgTree && orgTree.length === 0) {
+      return <EmptyState icon={Network} message="No organizational hierarchy defined." />;
+    }
+
+    return <AgentChart key={selectedCompanyId} orgTree={orgTree ?? []} agents={agents} />;
+  }
+
+  return (
+    <div className="flex h-(--sz-calc-38) min-h-(--sz-420px) flex-col md:h-full md:min-h-0">
+      <div className="mb-2 flex shrink-0 flex-wrap items-center justify-start gap-2">
+        {directory && (
+          <div role="group" aria-label="Organization view" className="mr-auto flex flex-wrap gap-1">
+            {(["Full company", "Active coverage", "AI agents"] as const).map((mode) => (
+              <Button key={mode} size="sm" variant={view === mode ? "default" : "outline"}
+                aria-pressed={view === mode} onClick={() => setView(mode)}>
+                {mode}
+              </Button>
+            ))}
+          </div>
+        )}
+        {showImport && (
+          <Link to="/company/import">
+            <Button variant="outline" size="sm">
+              <Upload className="mr-1.5 h-3.5 w-3.5" />
+              Import company
+            </Button>
+          </Link>
+        )}
+        {showExport && (
+          <Link to="/company/export">
+            <Button variant="outline" size="sm">
+              <Download className="mr-1.5 h-3.5 w-3.5" />
+              Export company
+            </Button>
+          </Link>
+        )}
+      </div>
+      {showDirectory ? (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <CompanyHierarchy key={selectedCompanyId} directory={directory} agents={agents ?? []} active={view === "Active coverage"} />
+        </div>
+      ) : agentContent()}
+    </div>
+  );
+}
+
+function AgentChart({ orgTree, agents }: { orgTree: OrgNode[]; agents?: Agent[] }) {
+  const navigate = useNavigate();
   const agentMap = useMemo(() => {
     const m = new Map<string, Agent>();
     for (const a of agents ?? []) m.set(a.id, a);
     return m;
   }, [agents]);
 
-  useEffect(() => {
-    setBreadcrumbs([{ label: "Org Chart" }]);
-  }, [setBreadcrumbs]);
-
   // Layout computation
-  const layout = useMemo(() => layoutForest(orgTree ?? []), [orgTree]);
+  const layout = useMemo(() => layoutForest(orgTree), [orgTree]);
   const allNodes = useMemo(() => flattenLayout(layout), [layout]);
   const edges = useMemo(() => collectEdges(layout), [layout]);
 
@@ -450,52 +528,7 @@ export function OrgChart() {
     };
   }, [pan, zoom]);
 
-  if (!selectedCompanyId) {
-    return <EmptyState icon={Network} message="Select a company to view the org chart." />;
-  }
-
-  // Keep a loaded chart on screen through a failed refetch; only a real
-  // failure, or an outage before the first load, replaces the page.
-  if (isLoading || orgTreeView.kind === "reconnecting") {
-    return <PageSkeleton variant="org-chart" />;
-  }
-
-  if (orgTreeView.kind === "error") {
-    return (
-      <QueryErrorState
-        size="page"
-        error={orgTreeView.error}
-        action="load the org chart"
-        onRetry={orgTreeView.retry}
-        retrying={orgTreeView.isFetching}
-      />
-    );
-  }
-
-  if (orgTree && orgTree.length === 0) {
-    return <EmptyState icon={Network} message="No organizational hierarchy defined." />;
-  }
-
   return (
-    <div className="flex h-(--sz-calc-38) min-h-(--sz-420px) flex-col md:h-full md:min-h-0">
-      <div className="mb-2 flex shrink-0 flex-wrap items-center justify-start gap-2">
-        {showImport && (
-          <Link to="/company/import">
-            <Button variant="outline" size="sm">
-              <Upload className="mr-1.5 h-3.5 w-3.5" />
-              Import company
-            </Button>
-          </Link>
-        )}
-        {showExport && (
-          <Link to="/company/export">
-            <Button variant="outline" size="sm">
-              <Download className="mr-1.5 h-3.5 w-3.5" />
-              Export company
-            </Button>
-          </Link>
-        )}
-      </div>
       <div
         ref={containerRef}
         data-testid="org-chart-viewport"
@@ -656,7 +689,6 @@ export function OrgChart() {
           })}
         </div>
       </div>
-    </div>
   );
 }
 
