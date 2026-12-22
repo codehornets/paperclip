@@ -9,7 +9,7 @@ import type {
 } from "@paperclipai/shared";
 import { agentsApi } from "@/api/agents";
 import { ApiError } from "@/api/client";
-import { companyOperatingDirectoryApi } from "@/api/company-operating-directory";
+import { isOperatingSummaryFresh, operatingDirectoryQuery } from "@/lib/operating-directory-query";
 import { projectsApi } from "@/api/projects";
 import { routinesApi } from "@/api/routines";
 import { EmptyState } from "@/components/EmptyState";
@@ -37,11 +37,7 @@ type View = "departments" | "workflows" | "governance";
 const words = (value: LocalizedCompanyText, language: Language) =>
   value[language];
 
-export function isOperatingSummaryFresh(capturedAt: string, now = Date.now()) {
-  const captured = Date.parse(capturedAt);
-  return Number.isFinite(captured) && captured <= now + 60_000 &&
-    now - captured < 45 * 60_000;
-}
+export { isOperatingSummaryFresh };
 
 export function mappedProcessSteps(
   guide: OperatingDirectoryGuide,
@@ -528,12 +524,7 @@ export function CompanyOperatingDirectoryPage() {
   useEffect(() => setBreadcrumbs([{ label: "Company operating model" }]), [
     setBreadcrumbs,
   ]);
-  const directory = useQuery({
-    queryKey: ["company-operating-directory", selectedCompanyId],
-    queryFn: () => companyOperatingDirectoryApi.get(selectedCompanyId!),
-    enabled: !!selectedCompanyId,
-    staleTime: 60_000,
-  });
+  const directory = useQuery(operatingDirectoryQuery(selectedCompanyId));
   const agents = useQuery({
     queryKey: ["company-operating-directory", selectedCompanyId, "agents"],
     queryFn: () => agentsApi.list(selectedCompanyId!),
@@ -625,7 +616,10 @@ export function CompanyOperatingDirectoryPage() {
                 : "Proposed seats, responsibilities, processes and governance. Agent support grants no human or approval authority."}
             </p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline" size="sm">
+              <Link to="/org"><Network />{language === "fr" ? "Organigramme" : "Org chart"}</Link>
+            </Button>
             <Button
               variant={language === "en" ? "default" : "outline"}
               size="sm"
