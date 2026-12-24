@@ -1,4 +1,4 @@
-import { looksLikeCredentialToken } from "@paperclipai/shared";
+import { looksLikeCredentialToken } from "../../shared/src/credential-token.js";
 import {
   containsSigV4PresignedUrl,
   containsTransferCapabilityUrl,
