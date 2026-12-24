@@ -10,11 +10,11 @@ export function companyOperatingDirectoryRoutes(): Router {
     assertBoard(req);
     assertCompanyAccess(req, companyId);
     const result = await loadCompanyOperatingDirectory(companyId);
-    if (result.status === "disabled" || result.status === "missing") {
-      throw notFound("Company operating directory is not available");
-    }
     if (result.status === "invalid") {
       throw unprocessable("Company operating directory could not be read");
+    }
+    if (result.status !== "ready") {
+      throw notFound("Company operating directory is not available");
     }
     res.setHeader("cache-control", "private, no-store");
     res.json(result.directory);
